@@ -28,7 +28,7 @@ import Agenda from "./components/Agenda";
 import AppointmentModal from "./components/AppointmentModal";
 
 type ModalState =
-  | { kind: "create"; stylist: string; start_min: number }
+  | { kind: "create"; stylist: string; start_min: number; prefill?: Appointment }
   | { kind: "edit"; appt: Appointment }
   | null;
 
@@ -75,6 +75,7 @@ function Planner() {
   const [toast, setToast] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [photos, setPhotos] = useState<Record<string, string>>({});
+  const [drop, setDrop] = useState<{ appt: Appointment; stylist: string; start: number } | null>(null);
 
   const iso = toISO(day);
   const hours = hoursFor(day)!;
@@ -167,13 +168,41 @@ function Planner() {
     }
   }
 
-  async function move(a: Appointment, stylist: string, start: number) {
+  /** Lâcher un rendez-vous sur un créneau : on demande Déplacer ou Dupliquer. */
+  function askDrop(a: Appointment, stylist: string, start: number) {
     if (a.stylist === stylist && a.start_min === start) return;
     if (start + a.slots * SLOT_MINUTES > hours.end) return flash("Dépasse l'heure de fermeture.");
-    if (hasConflict(appts, stylist, start, a.slots, new Set([a.id])))
+    setDrop({ appt: a, stylist, start });
+  }
+
+  async function confirmDrop(mode: "move" | "copy") {
+    if (!drop) return;
+    const { appt, stylist, start } = drop;
+    const ignore = mode === "move" ? new Set([appt.id]) : new Set<string>();
+    if (hasConflict(appts, stylist, start, appt.slots, ignore)) {
+      setDrop(null);
       return flash("Ce créneau est déjà occupé.");
+    }
     try {
-      await updateAppointment(a.id, { stylist, start_min: start });
+      if (mode === "move") {
+        await updateAppointment(appt.id, { stylist, start_min: start });
+      } else {
+        const { id: _id, ...rest } = appt;
+        await createAppointment({ ...rest, stylist, start_min: start });
+      }
+      setDrop(null);
+      await reload();
+    } catch (e) {
+      setDrop(null);
+      flash((e as Error).message);
+    }
+  }
+
+  async function resize(a: Appointment, slots: number) {
+    if (hasConflict(appts, a.stylist, a.start_min, slots, new Set([a.id])))
+      return flash("Impossible : la durée chevaucherait un autre rendez-vous.");
+    try {
+      await updateAppointment(a.id, { slots });
       await reload();
     } catch (e) {
       flash((e as Error).message);
@@ -255,7 +284,8 @@ function Planner() {
           onCreate={(stylist, start_min) => setModal({ kind: "create", stylist, start_min })}
           onOpen={(appt) => setModal({ kind: "edit", appt })}
           onNudge={nudge}
-          onMove={move}
+          onMove={askDrop}
+          onResize={resize}
           photos={photos}
           onPhoto={changePhoto}
           onRemovePhoto={deletePhoto}
@@ -264,12 +294,18 @@ function Planner() {
 
       {modal && (
         <AppointmentModal
-          key={modal.kind === "edit" ? modal.appt.id : `new-${modal.stylist}-${modal.start_min}`}
+          key={
+            modal.kind === "edit"
+              ? modal.appt.id
+              : `new-${modal.prefill ? "dup-" : ""}${modal.stylist}-${modal.start_min}`
+          }
           isEdit={modal.kind === "edit"}
           initial={
             modal.kind === "edit"
               ? modal.appt
-              : { date: iso, start_min: modal.start_min, stylist: modal.stylist, slots: 1 }
+              : modal.prefill
+                ? { ...modal.prefill, id: undefined, date: iso, start_min: modal.start_min, stylist: modal.stylist }
+                : { date: iso, start_min: modal.start_min, stylist: modal.stylist, slots: 1 }
           }
           onSave={save}
           onDelete={modal.kind === "edit" ? () => remove(modal.appt) : undefined}
@@ -278,8 +314,46 @@ function Planner() {
               ? (delta, cascade) => shift(modal.appt, delta, cascade)
               : undefined
           }
+          onDuplicate={
+            modal.kind === "edit"
+              ? () => {
+                  const a = modal.appt;
+                  const after = a.start_min + a.slots * SLOT_MINUTES;
+                  setModal({
+                    kind: "create",
+                    stylist: a.stylist,
+                    start_min: after + a.slots * SLOT_MINUTES <= hours.end ? after : a.start_min,
+                    prefill: a,
+                  });
+                }
+              : undefined
+          }
           onClose={() => setModal(null)}
         />
+      )}
+
+      {drop && (
+        <div className="overlay" onMouseDown={() => setDrop(null)}>
+          <div className="modal small" onMouseDown={(e) => e.stopPropagation()}>
+            <h2>
+              {drop.appt.first_name} {drop.appt.last_name}
+            </h2>
+            <p className="muted">
+              Vers {drop.stylist} à {minToHHMM(drop.start)}. Que voulez-vous faire ?
+            </p>
+            <div className="choice">
+              <button className="btn primary" onClick={() => confirmDrop("move")}>
+                Déplacer
+              </button>
+              <button className="btn" onClick={() => confirmDrop("copy")}>
+                Dupliquer
+              </button>
+              <button className="btn ghost" onClick={() => setDrop(null)}>
+                Annuler
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {toast && <div className="toast">{toast}</div>}

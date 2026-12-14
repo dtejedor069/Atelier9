@@ -10,6 +10,7 @@ export interface Appointment {
   first_name: string;
   phone: string;
   email: string | null;
+  service: string | null;
 }
 
 export type AppointmentInput = Omit<Appointment, "id">;

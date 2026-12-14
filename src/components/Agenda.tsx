@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { SLOT_MINUTES, minToHHMM } from "../config";
 import type { Appointment } from "../api";
-import { endMin } from "../schedule";
+import { endMin, formatDuration } from "../schedule";
 import Avatar from "./Avatar";
 
 const SLOT_H = 30; // hauteur d'un créneau de 15 min (px)
@@ -15,6 +15,7 @@ interface Props {
   onOpen: (a: Appointment) => void;
   onNudge: (a: Appointment, delta: number) => void;
   onMove: (a: Appointment, stylist: string, startMin: number) => void;
+  onResize: (a: Appointment, slots: number) => void;
   photos: Record<string, string>;
   onPhoto: (stylist: string, file: File) => void;
   onRemovePhoto: (stylist: string) => void;
@@ -29,6 +30,7 @@ export default function Agenda({
   onOpen,
   onNudge,
   onMove,
+  onResize,
   photos,
   onPhoto,
   onRemovePhoto,
@@ -37,10 +39,36 @@ export default function Agenda({
   const [photoFor, setPhotoFor] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [hover, setHover] = useState<{ stylist: string; min: number } | null>(null);
+  // Agrandissement en cours : rendez-vous + nombre de créneaux affiché en direct
+  const [resizing, setResizing] = useState<{ id: string; slots: number } | null>(null);
+  const resizeStart = useRef<{ y: number; slots: number } | null>(null);
 
   const slotStarts: number[] = [];
   for (let m = dayStart; m < dayEnd; m += SLOT_MINUTES) slotStarts.push(m);
   const dragged = appointments.find((a) => a.id === dragId) ?? null;
+
+  function startResize(e: React.PointerEvent, a: Appointment) {
+    e.stopPropagation();
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    resizeStart.current = { y: e.clientY, slots: a.slots };
+    setResizing({ id: a.id, slots: a.slots });
+  }
+
+  function moveResize(e: React.PointerEvent, a: Appointment) {
+    if (!resizeStart.current) return;
+    const delta = Math.round((e.clientY - resizeStart.current.y) / SLOT_H);
+    const maxSlots = Math.floor((dayEnd - a.start_min) / SLOT_MINUTES);
+    const next = Math.max(1, Math.min(maxSlots, resizeStart.current.slots + delta));
+    setResizing({ id: a.id, slots: next });
+  }
+
+  function endResize(a: Appointment) {
+    const r = resizing;
+    resizeStart.current = null;
+    setResizing(null);
+    if (r && r.slots !== a.slots) onResize(a, r.slots);
+  }
 
   return (
     <div className="agenda-scroll">
@@ -108,8 +136,7 @@ export default function Agenda({
             onDragOver={(e) => e.preventDefault()}
           >
             {slotStarts.map((m) => {
-              const isHover =
-                dragged && hover && hover.stylist === s && hover.min === m;
+              const isHover = dragged && hover && hover.stylist === s && hover.min === m;
               return (
                 <div
                   key={m}
@@ -132,14 +159,18 @@ export default function Agenda({
             {appointments
               .filter((a) => a.stylist === s)
               .map((a) => {
+                const slots = resizing?.id === a.id ? resizing.slots : a.slots;
                 const top = ((a.start_min - dayStart) / SLOT_MINUTES) * SLOT_H;
-                const height = a.slots * SLOT_H;
+                const isResizing = resizing?.id === a.id;
                 return (
                   <div
                     key={a.id}
-                    className={`appt ${dragId === a.id ? "dragging" : ""}`}
-                    style={{ top, height: height - 2 }}
-                    draggable
+                    className={`appt ${dragId === a.id ? "dragging" : ""} ${isResizing ? "resizing" : ""}`}
+                    style={{ top, height: slots * SLOT_H - 2 }}
+                    title={`${a.first_name} ${a.last_name}\n${minToHHMM(a.start_min)}–${minToHHMM(
+                      endMin({ start_min: a.start_min, slots }),
+                    )} (${formatDuration(slots)})${a.service ? `\n${a.service}` : ""}\n${a.phone}`}
+                    draggable={!resizing}
                     onDragStart={() => setDragId(a.id)}
                     onDragEnd={() => {
                       setDragId(null);
@@ -151,10 +182,6 @@ export default function Agenda({
                       <strong>
                         {a.first_name} {a.last_name}
                       </strong>
-                      <span className="appt-time">
-                        {minToHHMM(a.start_min)}–{minToHHMM(endMin(a))}
-                      </span>
-                      {a.slots >= 2 && <span className="appt-phone">{a.phone}</span>}
                     </div>
                     <div className="nudge" onClick={(e) => e.stopPropagation()}>
                       <button title="Avancer de 15 min" onClick={() => onNudge(a, -SLOT_MINUTES)}>
@@ -164,6 +191,19 @@ export default function Agenda({
                         ▼
                       </button>
                     </div>
+                    <div
+                      className="resize-handle"
+                      title="Tirer vers le bas ou le haut pour changer la durée"
+                      onClick={(e) => e.stopPropagation()}
+                      onPointerDown={(e) => startResize(e, a)}
+                      onPointerMove={(e) => moveResize(e, a)}
+                      onPointerUp={() => endResize(a)}
+                      onPointerCancel={() => {
+                        resizeStart.current = null;
+                        setResizing(null);
+                      }}
+                    />
+                    {isResizing && <div className="resize-badge">{formatDuration(slots)}</div>}
                   </div>
                 );
               })}

@@ -72,3 +72,6 @@ create policy "equipe_photos" on storage.objects
   for all to authenticated
   using (bucket_id = 'stylist-photos')
   with check (bucket_id = 'stylist-photos');
+
+-- Prestation (couleur, mèches…) : champ optionnel
+alter table public.appointments add column if not exists service text;

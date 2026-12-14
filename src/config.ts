@@ -39,3 +39,17 @@ export function hoursFor(date: Date): { start: number; end: number } | null {
   const h = OPENING_HOURS[date.getDay()];
   return h ? { start: hhmmToMin(h.start), end: hhmmToMin(h.end) } : null;
 }
+
+// Suggestions proposées dans le champ « Prestation » (la saisie reste libre).
+export const SERVICE_SUGGESTIONS = [
+  "Coupe",
+  "Brushing",
+  "Couleur",
+  "Mèches",
+  "Balayage",
+  "Patine",
+  "Permanente",
+  "Lissage",
+  "Soin",
+  "Chignon",
+];

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   STYLISTS,
+  SERVICE_SUGGESTIONS,
   SLOT_MINUTES,
   hoursFor,
   isOpenDay,
@@ -17,6 +18,7 @@ interface Props {
   onSave: (values: AppointmentInput) => Promise<void>;
   onDelete?: () => Promise<void>;
   onShift?: (delta: number, cascade: boolean) => Promise<void>;
+  onDuplicate?: () => void;
   onClose: () => void;
 }
 
@@ -26,12 +28,14 @@ export default function AppointmentModal({
   onSave,
   onDelete,
   onShift,
+  onDuplicate,
   onClose,
 }: Props) {
   const [lastName, setLastName] = useState(initial.last_name ?? "");
   const [firstName, setFirstName] = useState(initial.first_name ?? "");
   const [phone, setPhone] = useState(initial.phone ?? "");
   const [email, setEmail] = useState(initial.email ?? "");
+  const [service, setService] = useState(initial.service ?? "");
   const [stylist, setStylist] = useState(initial.stylist);
   const [date, setDate] = useState(initial.date);
   const [start, setStart] = useState(initial.start_min);
@@ -75,6 +79,7 @@ export default function AppointmentModal({
         first_name: firstName.trim(),
         phone: phone.trim(),
         email: email.trim() || null,
+        service: service.trim() || null,
       });
     } catch (err) {
       setError((err as Error).message);
@@ -140,6 +145,20 @@ export default function AppointmentModal({
               />
             </label>
           </div>
+          <label>
+            Prestation (optionnel)
+            <input
+              list="service-list"
+              value={service}
+              onChange={(e) => setService(e.target.value)}
+              placeholder="Couleur, mèches, coupe…"
+            />
+            <datalist id="service-list">
+              {SERVICE_SUGGESTIONS.map((x) => (
+                <option key={x} value={x} />
+              ))}
+            </datalist>
+          </label>
           <div className="row">
             <label>
               Coiffeuse
@@ -208,6 +227,11 @@ export default function AppointmentModal({
             {isEdit && confirmDelete && (
               <button type="button" className="btn danger solid" onClick={remove} disabled={busy}>
                 Confirmer la suppression
+              </button>
+            )}
+            {isEdit && onDuplicate && (
+              <button type="button" className="btn" onClick={onDuplicate} disabled={busy}>
+                Dupliquer
               </button>
             )}
             <span className="spacer" />
