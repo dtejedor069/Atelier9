@@ -157,3 +157,11 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; col
 }
 .suggest li { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 8px; cursor: pointer; color: var(--ink); }
 .suggest li:hover { background: var(--accent-soft); }
+
+.suggest li { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+.suggest-text { display: flex; flex-direction: column; min-width: 0; }
+.suggest-del {
+  border: none; background: none; color: #c62828; font-size: 1rem; font-weight: 700; cursor: pointer;
+  width: 28px; height: 28px; border-radius: 50%; flex: none;
+}
+.suggest-del:hover { background: #fdecea; }

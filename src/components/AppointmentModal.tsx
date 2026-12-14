@@ -8,7 +8,7 @@ import {
   minToHHMM,
 } from "../config";
 import { fromISO } from "../dates";
-import { searchClients, type Appointment, type AppointmentInput, type Client } from "../api";
+import { deleteClient, searchClients, type Appointment, type AppointmentInput, type Client } from "../api";
 import { endMin, formatDuration } from "../schedule";
 
 interface Props {
@@ -51,6 +51,19 @@ export default function AppointmentModal({
     const t = window.setTimeout(async () => setSuggestions(await searchClients(lastName)), 150);
     return () => window.clearTimeout(t);
   }, [lastName, typed]);
+
+  async function removeClient(c: Client) {
+    const ok = window.confirm(
+      `Êtes-vous vraiment sûr de vouloir supprimer ${c.first_name} ${c.last_name} (${c.phone}) du fichier clients ?\n\nSes rendez-vous existants ne sont pas supprimés.`,
+    );
+    if (!ok) return;
+    try {
+      await deleteClient(c.id);
+      setSuggestions(await searchClients(lastName));
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
 
   function pick(c: Client) {
     setLastName(c.last_name);
@@ -155,10 +168,24 @@ export default function AppointmentModal({
                         pick(c);
                       }}
                     >
-                      <strong>
-                        {c.last_name} {c.first_name}
-                      </strong>
-                      <span className="muted">{c.phone}</span>
+                      <div className="suggest-text">
+                        <strong>
+                          {c.last_name} {c.first_name}
+                        </strong>
+                        <span className="muted">{c.phone}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="suggest-del"
+                        title="Supprimer cette cliente du fichier"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          removeClient(c);
+                        }}
+                      >
+                        ✕
+                      </button>
                     </li>
                   ))}
                 </ul>

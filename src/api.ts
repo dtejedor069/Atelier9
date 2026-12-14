@@ -146,3 +146,9 @@ export async function saveClient(c: {
     { onConflict: "key_last,key_first,phone_digits" },
   );
 }
+
+/** Retire une cliente du fichier clients (ses rendez-vous restent inchangés). */
+export async function deleteClient(id: string): Promise<void> {
+  const { error } = await supabase.from("clients").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+}
