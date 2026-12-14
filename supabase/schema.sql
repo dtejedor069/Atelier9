@@ -56,3 +56,8 @@ create policy "equipe_appointments" on public.appointments
 drop policy if exists "equipe_absences" on public.day_absences;
 create policy "equipe_absences" on public.day_absences
   for all to authenticated using (true) with check (true);
+
+-- Droits d'accès à l'API : uniquement pour les personnes connectées
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.appointments to authenticated;
+grant select, insert, update, delete on public.day_absences to authenticated;
