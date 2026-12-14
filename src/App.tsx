@@ -22,6 +22,7 @@ import {
   updateAppointment,
 } from "./api";
 import { checkShift, hasConflict } from "./schedule";
+import { loadPhotoUrls, removePhoto, uploadPhoto } from "./photos";
 import Login from "./components/Login";
 import Agenda from "./components/Agenda";
 import AppointmentModal from "./components/AppointmentModal";
@@ -73,6 +74,7 @@ function Planner() {
   const [modal, setModal] = useState<ModalState>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [photos, setPhotos] = useState<Record<string, string>>({});
 
   const iso = toISO(day);
   const hours = hoursFor(day)!;
@@ -94,6 +96,33 @@ function Planner() {
   useEffect(() => {
     reload();
   }, [reload]);
+
+  const reloadPhotos = useCallback(async () => {
+    setPhotos(await loadPhotoUrls(STYLISTS));
+  }, []);
+
+  useEffect(() => {
+    reloadPhotos();
+  }, [reloadPhotos]);
+
+  async function changePhoto(stylist: string, file: File) {
+    try {
+      await uploadPhoto(stylist, file);
+      await reloadPhotos();
+      flash(`Photo de ${stylist} enregistrée.`);
+    } catch (e) {
+      flash(`Photo non enregistrée : ${(e as Error).message}`);
+    }
+  }
+
+  async function deletePhoto(stylist: string) {
+    try {
+      await removePhoto(stylist);
+      await reloadPhotos();
+    } catch (e) {
+      flash((e as Error).message);
+    }
+  }
 
   function flash(msg: string) {
     setToast(msg);
@@ -227,6 +256,9 @@ function Planner() {
           onOpen={(appt) => setModal({ kind: "edit", appt })}
           onNudge={nudge}
           onMove={move}
+          photos={photos}
+          onPhoto={changePhoto}
+          onRemovePhoto={deletePhoto}
         />
       )}
 

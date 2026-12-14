@@ -61,3 +61,14 @@ create policy "equipe_absences" on public.day_absences
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on public.appointments to authenticated;
 grant select, insert, update, delete on public.day_absences to authenticated;
+
+-- Photos des coiffeuses (stockage privé, accessible uniquement aux personnes connectées)
+insert into storage.buckets (id, name, public)
+values ('stylist-photos', 'stylist-photos', false)
+on conflict (id) do nothing;
+
+drop policy if exists "equipe_photos" on storage.objects;
+create policy "equipe_photos" on storage.objects
+  for all to authenticated
+  using (bucket_id = 'stylist-photos')
+  with check (bucket_id = 'stylist-photos');

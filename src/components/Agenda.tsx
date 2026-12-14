@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { SLOT_MINUTES, minToHHMM } from "../config";
 import type { Appointment } from "../api";
 import { endMin } from "../schedule";
+import Avatar from "./Avatar";
 
 const SLOT_H = 30; // hauteur d'un créneau de 15 min (px)
 
@@ -14,6 +15,9 @@ interface Props {
   onOpen: (a: Appointment) => void;
   onNudge: (a: Appointment, delta: number) => void;
   onMove: (a: Appointment, stylist: string, startMin: number) => void;
+  photos: Record<string, string>;
+  onPhoto: (stylist: string, file: File) => void;
+  onRemovePhoto: (stylist: string) => void;
 }
 
 export default function Agenda({
@@ -25,7 +29,12 @@ export default function Agenda({
   onOpen,
   onNudge,
   onMove,
+  photos,
+  onPhoto,
+  onRemovePhoto,
 }: Props) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [photoFor, setPhotoFor] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [hover, setHover] = useState<{ stylist: string; min: number } | null>(null);
 
@@ -42,9 +51,41 @@ export default function Agenda({
         <div className="head corner" />
         {stylists.map((s) => (
           <div key={s} className="head">
-            {s}
+            <button
+              className="avatar-btn"
+              title={photos[s] ? `Changer la photo de ${s}` : `Ajouter la photo de ${s}`}
+              onClick={() => {
+                setPhotoFor(s);
+                fileRef.current?.click();
+              }}
+            >
+              <Avatar name={s} url={photos[s]} />
+            </button>
+            <span>{s}</span>
+            {photos[s] && (
+              <button
+                className="avatar-remove"
+                title="Retirer la photo"
+                onClick={() => {
+                  if (window.confirm(`Retirer la photo de ${s} ?`)) onRemovePhoto(s);
+                }}
+              >
+                ×
+              </button>
+            )}
           </div>
         ))}
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f && photoFor) onPhoto(photoFor, f);
+            e.target.value = "";
+          }}
+        />
 
         {/* colonne des heures */}
         <div className="times" style={{ height: slotStarts.length * SLOT_H }}>

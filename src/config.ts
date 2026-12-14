@@ -6,9 +6,9 @@ export const STYLISTS = [
   "Sandrine",
   "Alexia",
   "Melaine",
+  "Isabelle",
   "Sarah",
   "Justine",
-  "Isabelle",
 ] as const;
 
 export const SLOT_MINUTES = 15;

@@ -62,6 +62,13 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; col
   position: sticky; top: 0; z-index: 3; background: var(--card); text-align: center; font-weight: 600;
   padding: 10px 4px; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line);
 }
+.head { display: flex; flex-direction: column; align-items: center; gap: 4px; position: sticky; }
+.avatar { border-radius: 50%; object-fit: cover; display: inline-grid; place-items: center; flex: none; }
+.avatar.placeholder { background: var(--accent-soft); color: var(--accent); font-family: Georgia, serif; font-weight: 700; }
+.avatar-btn { border: none; background: none; padding: 0; cursor: pointer; border-radius: 50%; }
+.avatar-btn:hover { outline: 2px solid var(--accent); }
+.avatar-remove { position: absolute; top: 4px; right: 6px; border: none; background: rgba(0,0,0,.45); color: #fff; width: 18px; height: 18px; border-radius: 50%; cursor: pointer; font-size: 12px; line-height: 1; display: none; }
+.head:hover .avatar-remove { display: block; }
 .head.corner { border-left: none; left: 0; z-index: 4; }
 .times { position: sticky; left: 0; z-index: 2; background: var(--card); }
 .time { font-size: 0.72rem; color: var(--muted); padding: 2px 6px; text-align: right; border-top: 1px dashed transparent; }
