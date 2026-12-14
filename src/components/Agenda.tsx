@@ -225,6 +225,11 @@ export default function Agenda({
                         {a.first_name} {a.last_name}
                       </strong>
                       {a.service && <span className="appt-service">{a.service}</span>}
+                      {slots >= 2 && (
+                        <span className="appt-time">
+                          {minToHHMM(a.start_min)} – {minToHHMM(endMin({ start_min: a.start_min, slots }))}
+                        </span>
+                      )}
                     </div>
                     <div className="nudge" onClick={(e) => e.stopPropagation()}>
                       <button title="Avancer de 15 min" onClick={() => onNudge(a, -SLOT_MINUTES)}>

@@ -146,3 +146,5 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; col
 .appt-main { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 6px; row-gap: 0; }
 .appt-service { font-size: 0.74rem; color: #3d3630; font-style: italic; }
 .appt-service::before { content: "· "; font-style: normal; }
+
+.appt-time { flex-basis: 100%; font-size: 0.72rem; color: #5b524a; font-variant-numeric: tabular-nums; }
