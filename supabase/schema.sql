@@ -1,0 +1,58 @@
+-- Atelier 9 – schéma de base de données
+-- À exécuter une fois dans Supabase : SQL Editor > New query > Run
+
+create extension if not exists btree_gist;
+
+-- Rendez-vous
+create table if not exists public.appointments (
+  id          uuid primary key default gen_random_uuid(),
+  date        date    not null,
+  start_min   integer not null check (start_min >= 0 and start_min < 1440 and start_min % 15 = 0),
+  slots       integer not null default 1 check (slots between 1 and 48),
+  stylist     text    not null,
+  last_name   text    not null,
+  first_name  text    not null,
+  phone       text    not null,
+  email       text,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  -- Une coiffeuse ne peut pas avoir deux rendez-vous qui se chevauchent
+  constraint no_overlap exclude using gist (
+    stylist with =,
+    date with =,
+    int4range(start_min, start_min + slots * 15) with &&
+  ) deferrable initially immediate
+);
+
+create index if not exists appointments_date_idx on public.appointments (date);
+
+-- Absences : coiffeuses qui ne travaillent pas à une date donnée
+create table if not exists public.day_absences (
+  date    date not null,
+  stylist text not null,
+  primary key (date, stylist)
+);
+
+-- Mise à jour automatique de updated_at
+create or replace function public.touch_updated_at() returns trigger as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$ language plpgsql;
+
+drop trigger if exists appointments_touch on public.appointments;
+create trigger appointments_touch before update on public.appointments
+for each row execute function public.touch_updated_at();
+
+-- Sécurité : seules les personnes connectées (l'équipe du salon) ont accès
+alter table public.appointments enable row level security;
+alter table public.day_absences enable row level security;
+
+drop policy if exists "equipe_appointments" on public.appointments;
+create policy "equipe_appointments" on public.appointments
+  for all to authenticated using (true) with check (true);
+
+drop policy if exists "equipe_absences" on public.day_absences;
+create policy "equipe_absences" on public.day_absences
+  for all to authenticated using (true) with check (true);
