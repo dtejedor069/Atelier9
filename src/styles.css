@@ -137,3 +137,12 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; col
 .modal.small { max-width: 380px; }
 .choice { display: flex; gap: 8px; flex-wrap: wrap; }
 .choice .btn { flex: 1; }
+
+/* Lignes alternées façon tableur */
+.cell.alt, .time.alt { background: #f1efec; }
+.cell:hover { background: #ebe3dc; }
+.cell.drop { background: var(--accent-soft); }
+.appt { background: var(--bg, var(--accent-soft)); border-left-color: var(--bd, var(--accent)); }
+.appt-main { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 6px; row-gap: 0; }
+.appt-service { font-size: 0.74rem; color: #3d3630; font-style: italic; }
+.appt-service::before { content: "· "; font-style: normal; }

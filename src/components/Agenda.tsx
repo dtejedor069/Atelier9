@@ -1,10 +1,42 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { SLOT_MINUTES, minToHHMM } from "../config";
 import type { Appointment } from "../api";
 import { endMin, formatDuration } from "../schedule";
 import Avatar from "./Avatar";
 
 const SLOT_H = 30; // hauteur d'un créneau de 15 min (px)
+
+// 16 teintes bien séparées (on saute de 7 en 7 pour que deux clientes voisines soient très différentes)
+const HUES = Array.from({ length: 16 }, (_, i) => ((i * 7) % 16) * 22.5 + 8);
+
+function clientKey(a: Appointment): string {
+  return `${a.first_name} ${a.last_name}`
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function hashKey(k: string): number {
+  let h = 0;
+  for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+/** Une couleur par cliente (même nom + prénom = même couleur), distincte des autres clientes du jour. */
+function buildColors(list: Appointment[]): Map<string, number> {
+  const keys = [...new Set(list.map(clientKey))].sort();
+  const used = new Set<number>();
+  const out = new Map<string, number>();
+  for (const k of keys) {
+    let i = hashKey(k) % HUES.length;
+    for (let tries = 0; tries < HUES.length && used.has(i); tries++) i = (i + 1) % HUES.length;
+    used.add(i);
+    out.set(k, HUES[i]);
+  }
+  return out;
+}
 
 interface Props {
   dayStart: number;
@@ -42,6 +74,8 @@ export default function Agenda({
   // Agrandissement en cours : rendez-vous + nombre de créneaux affiché en direct
   const [resizing, setResizing] = useState<{ id: string; slots: number } | null>(null);
   const resizeStart = useRef<{ y: number; slots: number } | null>(null);
+
+  const colors = useMemo(() => buildColors(appointments), [appointments]);
 
   const slotStarts: number[] = [];
   for (let m = dayStart; m < dayEnd; m += SLOT_MINUTES) slotStarts.push(m);
@@ -117,10 +151,10 @@ export default function Agenda({
 
         {/* colonne des heures */}
         <div className="times" style={{ height: slotStarts.length * SLOT_H }}>
-          {slotStarts.map((m) => (
+          {slotStarts.map((m, i) => (
             <div
               key={m}
-              className={`time ${m % 60 === 0 ? "hour" : ""}`}
+              className={`time ${m % 60 === 0 ? "hour" : ""} ${i % 2 ? "alt" : ""}`}
               style={{ height: SLOT_H }}
             >
               {m % 30 === 0 ? minToHHMM(m) : ""}
@@ -135,12 +169,12 @@ export default function Agenda({
             style={{ height: slotStarts.length * SLOT_H }}
             onDragOver={(e) => e.preventDefault()}
           >
-            {slotStarts.map((m) => {
+            {slotStarts.map((m, i) => {
               const isHover = dragged && hover && hover.stylist === s && hover.min === m;
               return (
                 <div
                   key={m}
-                  className={`cell ${m % 60 === 0 ? "hour" : ""} ${isHover ? "drop" : ""}`}
+                  className={`cell ${m % 60 === 0 ? "hour" : ""} ${i % 2 ? "alt" : ""} ${isHover ? "drop" : ""}`}
                   style={{ height: SLOT_H }}
                   title={`${s} – ${minToHHMM(m)}`}
                   onClick={() => onCreate(s, m)}
@@ -162,11 +196,19 @@ export default function Agenda({
                 const slots = resizing?.id === a.id ? resizing.slots : a.slots;
                 const top = ((a.start_min - dayStart) / SLOT_MINUTES) * SLOT_H;
                 const isResizing = resizing?.id === a.id;
+                const hue = colors.get(clientKey(a)) ?? 20;
                 return (
                   <div
                     key={a.id}
                     className={`appt ${dragId === a.id ? "dragging" : ""} ${isResizing ? "resizing" : ""}`}
-                    style={{ top, height: slots * SLOT_H - 2 }}
+                    style={
+                      {
+                        top,
+                        height: slots * SLOT_H - 2,
+                        "--bg": `hsl(${hue} 70% 88%)`,
+                        "--bd": `hsl(${hue} 55% 45%)`,
+                      } as React.CSSProperties
+                    }
                     title={`${a.first_name} ${a.last_name}\n${minToHHMM(a.start_min)}–${minToHHMM(
                       endMin({ start_min: a.start_min, slots }),
                     )} (${formatDuration(slots)})${a.service ? `\n${a.service}` : ""}\n${a.phone}`}
@@ -182,6 +224,7 @@ export default function Agenda({
                       <strong>
                         {a.first_name} {a.last_name}
                       </strong>
+                      {a.service && <span className="appt-service">{a.service}</span>}
                     </div>
                     <div className="nudge" onClick={(e) => e.stopPropagation()}>
                       <button title="Avancer de 15 min" onClick={() => onNudge(a, -SLOT_MINUTES)}>
