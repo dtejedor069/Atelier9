@@ -17,6 +17,7 @@ import {
   deleteAppointment,
   listAbsences,
   listAppointments,
+  saveClient,
   setAbsent,
   shiftMany,
   updateAppointment,
@@ -133,6 +134,7 @@ function Planner() {
   async function save(values: AppointmentInput) {
     if (modal?.kind === "edit") await updateAppointment(modal.appt.id, values);
     else await createAppointment(values);
+    saveClient(values).catch(() => {});
     setModal(null);
     // Si on a déplacé le rendez-vous vers un autre jour, on y va.
     if (values.date !== iso && isOpenDay(fromISO(values.date))) setDay(fromISO(values.date));

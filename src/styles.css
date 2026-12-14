@@ -148,3 +148,12 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; col
 .appt-service::before { content: "· "; font-style: normal; }
 
 .appt-time { flex-basis: 100%; font-size: 0.72rem; color: #5b524a; font-variant-numeric: tabular-nums; }
+
+.suggest-wrap { position: relative; }
+.suggest {
+  position: absolute; top: 100%; left: 0; right: 0; z-index: 10; margin: 2px 0 0; padding: 4px; list-style: none;
+  background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.12);
+  max-height: 240px; overflow: auto;
+}
+.suggest li { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 8px; cursor: pointer; color: var(--ink); }
+.suggest li:hover { background: var(--accent-soft); }

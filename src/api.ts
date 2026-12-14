@@ -95,3 +95,54 @@ export async function setAbsent(
     if (error) throw new Error(error.message);
   }
 }
+
+// ---------- Fichier clients ----------
+
+export interface Client {
+  id: string;
+  last_name: string;
+  first_name: string;
+  phone: string;
+  email: string | null;
+}
+
+const norm = (v: string) => v.trim().replace(/\s+/g, " ").toLowerCase();
+
+/** Cherche les clientes dont le nom commence par `q`. */
+export async function searchClients(q: string): Promise<Client[]> {
+  const key = norm(q).replace(/[%_]/g, "");
+  if (key.length < 2) return [];
+  const { data, error } = await supabase
+    .from("clients")
+    .select("id,last_name,first_name,phone,email")
+    .like("key_last", `${key}%`)
+    .order("last_name")
+    .order("first_name")
+    .limit(8);
+  if (error) return [];
+  return data as Client[];
+}
+
+/** Enregistre (ou met à jour) la cliente. Ne bloque jamais l'enregistrement du rendez-vous. */
+export async function saveClient(c: {
+  last_name: string;
+  first_name: string;
+  phone: string;
+  email: string | null;
+}): Promise<void> {
+  const phone_digits = c.phone.replace(/\D/g, "");
+  if (!phone_digits) return;
+  await supabase.from("clients").upsert(
+    {
+      last_name: c.last_name.trim(),
+      first_name: c.first_name.trim(),
+      phone: c.phone.trim(),
+      email: c.email,
+      key_last: norm(c.last_name),
+      key_first: norm(c.first_name),
+      phone_digits,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "key_last,key_first,phone_digits" },
+  );
+}

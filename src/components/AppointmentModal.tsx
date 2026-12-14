@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   STYLISTS,
   SERVICE_SUGGESTIONS,
@@ -8,7 +8,7 @@ import {
   minToHHMM,
 } from "../config";
 import { fromISO } from "../dates";
-import type { Appointment, AppointmentInput } from "../api";
+import { searchClients, type Appointment, type AppointmentInput, type Client } from "../api";
 import { endMin, formatDuration } from "../schedule";
 
 interface Props {
@@ -42,7 +42,24 @@ export default function AppointmentModal({
   const [slots, setSlots] = useState(initial.slots ?? 1);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [suggestions, setSuggestions] = useState<Client[]>([]);
+  const [typed, setTyped] = useState(false); // les suggestions ne s'ouvrent que quand on tape
   const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    if (!typed) return;
+    const t = window.setTimeout(async () => setSuggestions(await searchClients(lastName)), 150);
+    return () => window.clearTimeout(t);
+  }, [lastName, typed]);
+
+  function pick(c: Client) {
+    setLastName(c.last_name);
+    setFirstName(c.first_name);
+    setPhone(c.phone);
+    setEmail(c.email ?? "");
+    setTyped(false);
+    setSuggestions([]);
+  }
 
   const hours = hoursFor(fromISO(date)) ?? hoursFor(fromISO(initial.date))!;
   const startOptions: number[] = [];
@@ -116,9 +133,36 @@ export default function AppointmentModal({
         <h2>{isEdit ? "Modifier le rendez-vous" : "Nouveau rendez-vous"}</h2>
         <form onSubmit={submit}>
           <div className="row">
-            <label>
+            <label className="suggest-wrap">
               Nom *
-              <input value={lastName} onChange={(e) => setLastName(e.target.value)} autoFocus />
+              <input
+                value={lastName}
+                onChange={(e) => {
+                  setLastName(e.target.value);
+                  setTyped(true);
+                }}
+                onBlur={() => setSuggestions([])}
+                autoComplete="off"
+                autoFocus
+              />
+              {typed && suggestions.length > 0 && (
+                <ul className="suggest">
+                  {suggestions.map((c) => (
+                    <li
+                      key={c.id}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        pick(c);
+                      }}
+                    >
+                      <strong>
+                        {c.last_name} {c.first_name}
+                      </strong>
+                      <span className="muted">{c.phone}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </label>
             <label>
               Prénom *
